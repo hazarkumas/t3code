@@ -151,6 +151,8 @@ interface TimelineFollowInput {
   readonly legendListRef: RefObject<LegendListRef | null>;
   readonly loadOldestHistory?: ((signal: AbortSignal) => Promise<unknown> | undefined) | undefined;
   readonly composerTimelineInset: number;
+  /** The newest exchange stays at the top of the timeline; the end is not chased. */
+  readonly parksNewestExchange?: boolean;
   readonly routeThreadKey: string;
   readonly activeThreadKey: string | null;
   readonly isServerThread: boolean;
@@ -215,6 +217,7 @@ export function useTimelineFollow(input: TimelineFollowInput) {
     legendListRef,
     loadOldestHistory,
     composerTimelineInset,
+    parksNewestExchange = false,
     routeThreadKey,
     activeThreadKey,
     isServerThread,
@@ -329,6 +332,8 @@ export function useTimelineFollow(input: TimelineFollowInput) {
     }
   }
   const timelineRealContentOverflowsViewport = () =>
+    // Room kept below a parked exchange lets even a short thread scroll up.
+    (parksNewestExchange && (legendListRef.current?.getState().scroll ?? 0) > 0) ||
     timelineContentOverflowsViewport(legendListRef.current?.getState(), {
       composerInset: composerTimelineInset,
       anchorOffset: CHAT_TIMELINE_ANCHOR_OFFSET,
@@ -567,12 +572,22 @@ export function useTimelineFollow(input: TimelineFollowInput) {
   // The list ignores footer layout, so a new queued turn or status line there would land
   // under the composer. Follow it when the reader was following the end.
   const onTimelineFooterGrow = () => {
-    if (readFollow().mode === "following") scrollToEndStable();
+    if (!parksNewestExchange && readFollow().mode === "following") scrollToEndStable();
   };
   const onTimelineFooterGrowStable = useStableCallback(onTimelineFooterGrow);
 
   const onIsAtEndChange = (isAtEnd: boolean) => {
     const scroll = visitScroll();
+    if (parksNewestExchange && readFollow().mode === "following") {
+      // A long reply runs past the bottom without being chased, so offer the way down.
+      if (isAtEnd) {
+        scroll.showScrollDebouncer.cancel();
+        setShowScrollToBottom(false);
+      } else {
+        scroll.showScrollDebouncer.maybeExecute();
+      }
+      return;
+    }
     if (!isAtEnd && readFollow().mode === "following") {
       scroll.showScrollDebouncer.cancel();
       setShowScrollToBottom(false);
@@ -603,7 +618,8 @@ export function useTimelineFollow(input: TimelineFollowInput) {
   // be 0, so dropping it changes no size and no list event fires.
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- scrolls the timeline to the end after the commit that drops anchored end space
   useLayoutEffect(() => {
-    if (timelineAnchorMessageId === null || !timelineLiveFollowEnabled) return;
+    if (parksNewestExchange || timelineAnchorMessageId === null || !timelineLiveFollowEnabled)
+      return;
     if (
       runningTurnHasReasoning ||
       shouldReleaseTimelineAnchorForToolActivity({
@@ -617,6 +633,7 @@ export function useTimelineFollow(input: TimelineFollowInput) {
     }
   }, [
     activeRunningTurnId,
+    parksNewestExchange,
     runningTurnHasReasoning,
     scrollToEndStable,
     timelineAnchorMessageId,

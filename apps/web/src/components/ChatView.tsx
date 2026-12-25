@@ -372,6 +372,7 @@ import {
 } from "../state/entities";
 import { useEnvironmentShellHasSnapshot } from "../state/shell";
 import { ChatComposer, type ChatComposerHandle } from "./chat/ChatComposer";
+import { COMPOSER_DOCK } from "./chat/composerDock";
 import {
   buildComposerPromptHistoryEntries,
   type ComposerPromptHistory,
@@ -2013,6 +2014,9 @@ export default function ChatView(props: ChatViewProps) {
     backgroundSubmissionPending,
     hasWorktreeSetupCard: worktreeSetup !== null,
   });
+  // A new draft keeps its centered composer; only an open thread docks it.
+  const composerDockedOnTop = COMPOSER_DOCK === "top" && !isDraftHeroState;
+  const timelineBottomInset = composerDockedOnTop ? 0 : composerTimelineInset;
   const {
     transitionGroupRef: draftHeroTransitionGroupRef,
     composerAnchorRef: draftHeroComposerAnchorRef,
@@ -2616,7 +2620,8 @@ export default function ChatView(props: ChatViewProps) {
   } = useTimelineFollow({
     legendListRef,
     loadOldestHistory: serverThreadHistory.hasMoreHistory ? loadOldestTimelineHistory : undefined,
-    composerTimelineInset,
+    composerTimelineInset: timelineBottomInset,
+    parksNewestExchange: COMPOSER_DOCK === "top",
     routeThreadKey,
     activeThreadKey,
     isServerThread,
@@ -4258,15 +4263,21 @@ export default function ChatView(props: ChatViewProps) {
             rightPanelOpen={rightPanelOpen}
             threadRef={detailsCardThread}
             preview={canvasPreview}
-            detailsCardTopInset={isThreadFindActive ? THREAD_FIND_BAR_RESERVED_HEIGHT : 0}
-            composerOverlayElement={isDraftHeroState ? null : composerOverlayElement}
+            detailsCardTopInset={
+              isThreadFindActive
+                ? THREAD_FIND_BAR_RESERVED_HEIGHT +
+                  (composerDockedOnTop ? composerReservedHeight : 0)
+                : 0
+            }
+            composerOverlayElement={
+              isDraftHeroState || composerDockedOnTop ? null : composerOverlayElement
+            }
             data-chat-workspace-drop-target="true"
             onDragEnter={workspaceFileDropHandlers.onDragEnter}
             onDragOver={workspaceFileDropHandlers.onDragOver}
             onDragLeave={workspaceFileDropHandlers.onDragLeave}
             onDrop={workspaceFileDropHandlers.onDrop}
           >
-            <ThreadFind stepRef={findStepRef} onClose={focusComposerStable} />
             {isWorkspaceFileDragActive ? <WorkspaceFileDropOverlay /> : null}
             <ChatBannerLane
               environmentId={activeThread.environmentId}
@@ -4293,8 +4304,12 @@ export default function ChatView(props: ChatViewProps) {
                 if (!event.isPrimary || event.button !== 0) return;
                 lockSelectionDuringTimelineDrag(composerOverlayElement, view);
               }}
-              className="relative flex min-h-0 flex-1 flex-col bg-background"
+              className={cn(
+                "relative flex min-h-0 flex-1 flex-col bg-background",
+                composerDockedOnTop && "order-1",
+              )}
             >
+              <ThreadFind stepRef={findStepRef} onClose={focusComposerStable} />
               <ThreadWorkspaceMutationIdProvider workspace={threadWorkspace}>
                 <ThreadTimeline
                   turnNavigationRef={turnNavigationRef}
@@ -4401,13 +4416,14 @@ export default function ChatView(props: ChatViewProps) {
                   anchorMessageId={timelineAnchorMessageId}
                   onAnchorReady={onTimelineAnchorReadyStable}
                   onAnchorSizeChanged={onTimelineAnchorSizeChangedStable}
-                  contentInsetEndAdjustment={composerTimelineInset}
+                  contentInsetEndAdjustment={timelineBottomInset}
+                  parkNewestExchange={COMPOSER_DOCK === "top"}
                   liveFollowEnabled={timelineLiveFollowEnabled}
                   onIsAtEndChange={onIsAtEndChangeStable}
                   onViewportAttach={attachTimelineViewport}
                   onFooterGrow={onTimelineFooterGrowStable}
                   hideEmptyPlaceholder={isDraftHeroState || threadDetailLoading}
-                  emptyPlaceholderInset={composerReservedHeight}
+                  emptyPlaceholderInset={composerDockedOnTop ? 0 : composerReservedHeight}
                   topFadeEnabled={!hasTimelineTopBanner}
                   {...(threadHistoryControls === undefined
                     ? {}
@@ -4417,7 +4433,7 @@ export default function ChatView(props: ChatViewProps) {
 
               {showScrollToBottom && !isThreadFindActive && (
                 <ScrollToEndButton
-                  bottom={scrollToEndClearance + 4}
+                  bottom={(composerDockedOnTop ? 12 : scrollToEndClearance) + 4}
                   summary={scrollToEndSummary}
                   onScrollToEnd={() => scrollToEnd(true)}
                 />
@@ -4432,15 +4448,18 @@ export default function ChatView(props: ChatViewProps) {
               )}
               ref={(overlay: HTMLDivElement | null) => {
                 setComposerOverlayElement(overlay);
-                attachFollowComposerOverlay(overlay);
+                attachFollowComposerOverlay(composerDockedOnTop ? null : overlay);
               }}
               inert={isRevertingCheckpoint}
               data-chat-composer-overlay="true"
+              data-composer-dock={composerDockedOnTop ? "top" : undefined}
               className={cn(
                 TIMELINE_SELECTION_DRAG_LOCK_CLASS,
                 isDraftHeroState
                   ? "pointer-events-none absolute inset-0 z-20 flex flex-col before:basis-[max(0px,calc(50%-5rem))] *:shrink-0 [@media(max-height:34rem)]:before:basis-[max(0px,calc(100%-12rem))]"
-                  : "pointer-events-none absolute inset-x-0 bottom-0 z-20 pt-1.5 sm:pt-2",
+                  : composerDockedOnTop
+                    ? "pointer-events-none relative z-20 shrink-0 pt-1.5 sm:pt-2"
+                    : "pointer-events-none absolute inset-x-0 bottom-0 z-20 pt-1.5 sm:pt-2",
               )}
             >
               <div ref={draftHeroTransitionGroupRef} className="chat-composer-lane w-full">

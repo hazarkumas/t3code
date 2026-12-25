@@ -2570,6 +2570,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       data-chat-composer-dictation-pill="true"
       className={cn(
         "pointer-events-none absolute inset-x-0 bottom-full z-20 flex justify-center",
+        "in-data-[composer-dock=top]:top-full in-data-[composer-dock=top]:bottom-auto",
         // Both sit centered above the composer, so the pill moves above the button.
         props.scrollToEndShown && !composerSuggestionsVisible ? "mb-12" : "mb-2",
       )}
