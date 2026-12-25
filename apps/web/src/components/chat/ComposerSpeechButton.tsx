@@ -380,7 +380,7 @@ export function ComposerSpeechNotice(props: {
     ) : null;
   // The capsules are translucent; this backs them so text under the notice does not show through.
   return content ? (
-    <div className="absolute end-0 bottom-full z-20 mb-2 w-max max-w-[min(22rem,100%)] rounded-full bg-popover shadow-lg">
+    <div className="absolute end-0 bottom-full z-20 mb-2 in-data-[composer-dock=top]:top-full in-data-[composer-dock=top]:bottom-auto in-data-[composer-dock=top]:mt-2 in-data-[composer-dock=top]:mb-0 w-max max-w-[min(22rem,100%)] rounded-full bg-popover shadow-lg">
       {content}
     </div>
   ) : null;

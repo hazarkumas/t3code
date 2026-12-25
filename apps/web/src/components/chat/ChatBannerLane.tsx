@@ -6,6 +6,8 @@ import type {
   ThreadId,
 } from "@t3tools/contracts";
 import type { Dispatch, SetStateAction } from "react";
+
+import { cn } from "~/lib/utils";
 import {
   dismissProviderStatusBannerForSession,
   ProviderStatusBanner,
@@ -17,6 +19,8 @@ import { dismissThreadErrorBannerForSession, ThreadErrorBanner } from "./ThreadE
  * values, so a ChatView render that changes neither banner leaves both cached.
  */
 export function ChatBannerLane(props: {
+  /** Over the timeline's oldest visible rows. Off when the newest message is parked there. */
+  floating: boolean;
   environmentId: EnvironmentId;
   providerStatus: ServerProvider | null;
   providerStatusDismissalKey: string | null;
@@ -42,7 +46,14 @@ export function ChatBannerLane(props: {
     setThreadErrorBannerDismissTick,
   } = props;
   return (
-    <div className="chat-banner-lane pointer-events-none absolute top-0 z-30 flex flex-col">
+    <div
+      className={cn(
+        "pointer-events-none z-30 flex flex-col",
+        props.floating
+          ? "chat-banner-lane absolute top-0"
+          : "relative ms-(--chat-lane-inset-start,0px) me-(--chat-lane-inset-end,0px) shrink-0",
+      )}
+    >
       <ProviderStatusBanner
         environmentId={props.environmentId}
         status={providerStatus}

@@ -160,6 +160,7 @@ import {
   McpAppTimelineRow,
 } from "./TimelineAssistantRows";
 import { V2EventTimelineRow } from "./TimelineV2EventRow";
+import { resolveParkedExchange, useMeasuredExchange } from "./parkedExchange";
 import {
   lastUserMessageRowIndex,
   resolveTimelineOpeningTarget,
@@ -367,6 +368,8 @@ interface MessagesTimelineProps {
   onAnchorReady: (messageId: MessageId, anchorIndex: number) => void;
   onAnchorSizeChanged: (messageId: MessageId, size: number) => void;
   contentInsetEndAdjustment: number;
+  /** Keep the newest user message at the top, with its reply growing below it. */
+  parkNewestExchange?: boolean;
   onIsAtEndChange: (isAtEnd: boolean) => void;
   /** Disable while reading history to prevent LegendList re-pinning near the bottom. */
   liveFollowEnabled: boolean;
@@ -490,6 +493,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   onAnchorReady,
   onAnchorSizeChanged,
   contentInsetEndAdjustment: composerInsetEnd,
+  parkNewestExchange = false,
   onIsAtEndChange,
   liveFollowEnabled,
   onViewportAttach,
@@ -513,9 +517,8 @@ const ConversationTimeline = memo(function ConversationTimeline({
   // LegendList keys its WeakMap size cache by keyExtractor; a per-mount instance lets
   // unmounted timelines and their detached DOM be collected.
   const [keyExtractor] = useState(createTimelineKeyExtractor);
-  const openAtLastUserMessage = useClientSettings(
-    (settings) => settings.openThreadsAtLastUserMessage,
-  );
+  const openAtLastUserMessage =
+    useClientSettings((settings) => settings.openThreadsAtLastUserMessage) || parkNewestExchange;
   // Snapshot restore positions on identity changes; ongoing scroll writes must not move them.
   // Find open at the opening is part of the snapshot: opening find later
   // announces its own navigation (threadFindStore's announceOpening).
@@ -1032,22 +1035,36 @@ const ConversationTimeline = memo(function ConversationTimeline({
   useImperativeHandle(turnNavigationRef, () => ({
     step: (direction) => minimapRef.current?.step(direction) ?? false,
   }));
-  const handleAnchorReady = (info: { anchorIndex: number | undefined }) => {
+  const parkedMessageIdRef = useRef<MessageId | null>(null);
+  const handleAnchorReady = useStableCallback((info: { anchorIndex: number | undefined }) => {
+    if (parkNewestExchange) {
+      const row = info.anchorIndex === undefined ? undefined : rows[info.anchorIndex];
+      if (info.anchorIndex === undefined || row?.kind !== "message") return;
+      // The list reports every size change; only a new exchange moves the view.
+      const isNewExchange = parkedMessageIdRef.current !== row.message.id;
+      parkedMessageIdRef.current = row.message.id;
+      if (isNewExchange && liveFollowEnabled && !restoringThreadPosition) {
+        onAnchorReady(row.message.id, info.anchorIndex);
+      }
+      return;
+    }
     if (anchorMessageId !== null && info.anchorIndex !== undefined) {
       onAnchorReady(anchorMessageId, info.anchorIndex);
     }
-  };
+  });
   const handleAnchorSizeChanged = (size: number) => {
     if (anchorMessageId !== null) {
       onAnchorSizeChanged(anchorMessageId, size);
     }
   };
-  const anchoredEndSpaceConfig = resolveChatListAnchoredEndSpace(
-    rows,
-    anchorMessageId,
-    (row) => (row.kind === "message" && row.message.role === "user" ? row.message.id : null),
-    { anchorOffset: CHAT_TIMELINE_ANCHOR_OFFSET },
-  );
+  const anchoredEndSpaceConfig = parkNewestExchange
+    ? resolveParkedExchange(rows)
+    : resolveChatListAnchoredEndSpace(
+        rows,
+        anchorMessageId,
+        (row) => (row.kind === "message" && row.message.role === "user" ? row.message.id : null),
+        { anchorOffset: CHAT_TIMELINE_ANCHOR_OFFSET },
+      );
   const anchoredEndSpace = anchoredEndSpaceConfig
     ? {
         ...anchoredEndSpaceConfig,
@@ -1055,6 +1072,14 @@ const ConversationTimeline = memo(function ConversationTimeline({
         onSizeChanged: handleAnchorSizeChanged,
       }
     : undefined;
+  const measuredExchange = useMeasuredExchange(
+    parkNewestExchange && anchoredEndSpace
+      ? (rows[anchoredEndSpace.anchorIndex]?.id ?? null)
+      : null,
+  );
+  // A parked exchange keeps its end space for good; it only holds the view while following.
+  const holdsTurnAnchor =
+    anchoredEndSpace !== undefined && (!parkNewestExchange || liveFollowEnabled);
   const maintainVisibleContentPosition = {
     data: true,
     size: true,
@@ -1192,7 +1217,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     settlingListIdentity !== null ||
     findActive ||
     citationPositioning ||
-    anchoredEndSpace !== undefined;
+    holdsTurnAnchor;
   const historyAutoLoadRef = useRef<ThreadHistoryAutoLoadState>(
     INITIAL_THREAD_HISTORY_AUTO_LOAD_STATE,
   );
@@ -1639,7 +1664,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   const shouldPreserveReadingPosition = useStableCallback(
     () =>
       !liveFollowEnabled &&
-      !anchoredEndSpace &&
+      !holdsTurnAnchor &&
       !findActive &&
       !citationPositioning &&
       !restoringThreadPosition,
@@ -1939,7 +1964,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
               estimatedItemSize={90}
               initialScrollAtEnd={!findActive && citationRequest === null && !opensAwayFromEnd}
               // Legend needs a data refresh to mount new pins without a scroll event.
-              dataVersion={`${readyCitationRequest?.key ?? listIdentityKey}:${alwaysRenderKeys.join(",")}`}
+              dataVersion={`${readyCitationRequest?.key ?? listIdentityKey}:${alwaysRenderKeys.join(",")}:${measuredExchange ?? ""}`}
               {...(alwaysRender ? { alwaysRender } : {})}
               onLoad={handleListLoad}
               {...(anchoredEndSpace ? { anchoredEndSpace } : {})}
