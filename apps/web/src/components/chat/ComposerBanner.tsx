@@ -1,11 +1,12 @@
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 import { ChevronDownIcon, XIcon } from "lucide-react";
-import type { ComponentProps } from "react";
+import { use, type ComponentProps } from "react";
 
 import { cn } from "~/lib/utils";
 import { Button } from "../ui/button";
 import { ScrollArea } from "../ui/scroll-area";
+import { ComposerMenuBelowContext } from "./composerDock";
 
 export type ComposerBannerVariant = "default" | "error" | "info" | "success" | "warning";
 
@@ -41,13 +42,15 @@ const variantColors: Record<ComposerBannerVariant, string> = {
  */
 function Surface({
   variant = "default",
-  detached = false,
+  detached: detachedProp,
   className,
   ...props
 }: ComponentProps<"div"> & {
   variant?: ComposerBannerVariant;
   detached?: boolean;
 }) {
+  const inMenuBelow = use(ComposerMenuBelowContext);
+  const detached = detachedProp ?? inMenuBelow;
   return (
     <div
       data-composer-banner-surface={detached ? "detached" : "attached"}

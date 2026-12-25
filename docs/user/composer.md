@@ -2,6 +2,12 @@
 
 Use the composer to send prompts, attach files, reference threads or pull requests, invoke skills, and steer or queue follow-ups.
 
+## Composer position
+
+On web and desktop, the composer sits at the top of an open thread. Your newest message stays right below it and the reply grows downward; scroll up for earlier messages.
+
+To move it back below the conversation, set **Settings → Chat → Composer position** to **Bottom**. The change applies right away, on this device only.
+
 ## Limits and large pastes
 
 - **Message length**: Up to 120,000 characters.

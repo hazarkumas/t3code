@@ -6,6 +6,12 @@ import { __setClientSettingsForTests } from "~/hooks/useSettings";
 import { getRouter } from "~/router";
 import { render } from "./render";
 
+// Tests load no app CSS, so nothing bounds the timeline's height. The room kept below the newest
+// exchange is measured from that height, and the two would grow each other without end.
+const timelineBounds = document.createElement("style");
+timelineBounds.textContent = ".messages-timeline-scroll { height: 600px; }";
+document.head.append(timelineBounds);
+
 type AppRouter = ReturnType<typeof getRouter>;
 
 /**

@@ -2,9 +2,13 @@ import { type ReactNode, useDeferredValue, useLayoutEffect, useState } from "rea
 import { createPortal } from "react-dom";
 import { observeResize } from "~/lib/observeResize";
 import { usePortalContainer } from "../ui/portal-container";
+import { ComposerMenuBelowContext, isDockedOnTop } from "./composerDock";
 
 type ComposerCommandMenuPosition = {
-  bottom: number;
+  /** Set when the menu opens above the composer. */
+  bottom?: number;
+  /** Set when the menu opens below a composer docked on top. */
+  top?: number;
   left: number;
   maxHeight: number;
   width: number;
@@ -15,7 +19,11 @@ function composerCommandMenuPositionsEqual(
   b: ComposerCommandMenuPosition,
 ): boolean {
   return (
-    a.bottom === b.bottom && a.left === b.left && a.maxHeight === b.maxHeight && a.width === b.width
+    a.bottom === b.bottom &&
+    a.top === b.top &&
+    a.left === b.left &&
+    a.maxHeight === b.maxHeight &&
+    a.width === b.width
   );
 }
 
@@ -61,21 +69,32 @@ export function ComposerCommandMenuLayer(props: {
         setPosition(null);
         return;
       }
+      const place = (next: ComposerCommandMenuPosition) =>
+        setPosition((current) =>
+          current && composerCommandMenuPositionsEqual(current, next) ? current : next,
+        );
+      if (isDockedOnTop(anchor)) {
+        const maxHeight = Math.max(96, view.innerHeight - rect.bottom - 24);
+        place({
+          top: Math.min(rect.bottom + 4, view.innerHeight - maxHeight),
+          left: rect.left + drawerInset,
+          maxHeight,
+          width,
+        });
+        return;
+      }
       const composerOverlap = rootFontSizePx + 1;
       const spaceAbove = rect.top + composerOverlap;
       const bottom = view.innerHeight - spaceAbove;
       const floorHeight = Math.max(96, spaceAbove - 24);
       const maxHeight = canOverflowTop ? floorHeight : Math.min(floorHeight, view.innerHeight);
-      const next = {
+      place({
         // With too little room above, the menu slides down over the composer instead of past the window top.
         bottom: canOverflowTop ? bottom : Math.min(bottom, view.innerHeight - maxHeight),
         left: rect.left + drawerInset,
         maxHeight,
         width,
-      };
-      setPosition((current) =>
-        current && composerCommandMenuPositionsEqual(current, next) ? current : next,
-      );
+      });
     };
 
     updatePosition();
@@ -104,12 +123,15 @@ export function ComposerCommandMenuLayer(props: {
       data-composer-drawer-layer="true"
       style={{
         bottom: position.bottom,
+        top: position.top,
         left: position.left,
         maxHeight: position.maxHeight,
         width: position.width,
       }}
     >
-      {props.children}
+      <ComposerMenuBelowContext value={position.top !== undefined}>
+        {props.children}
+      </ComposerMenuBelowContext>
     </div>,
     portalContainer ?? document.body,
   );
