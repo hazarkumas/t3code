@@ -372,7 +372,6 @@ import {
 } from "../state/entities";
 import { useEnvironmentShellHasSnapshot } from "../state/shell";
 import { ChatComposer, type ChatComposerHandle } from "./chat/ChatComposer";
-import { COMPOSER_DOCK } from "./chat/composerDock";
 import {
   buildComposerPromptHistoryEntries,
   type ComposerPromptHistory,
@@ -2015,7 +2014,8 @@ export default function ChatView(props: ChatViewProps) {
     hasWorktreeSetupCard: worktreeSetup !== null,
   });
   // A new draft keeps its centered composer; only an open thread docks it.
-  const composerDockedOnTop = COMPOSER_DOCK === "top" && !isDraftHeroState;
+  const composerOnTop = useClientSettings((settings) => settings.composerPosition === "top");
+  const composerDockedOnTop = composerOnTop && !isDraftHeroState;
   const timelineBottomInset = composerDockedOnTop ? 0 : composerTimelineInset;
   const {
     transitionGroupRef: draftHeroTransitionGroupRef,
@@ -2621,7 +2621,7 @@ export default function ChatView(props: ChatViewProps) {
     legendListRef,
     loadOldestHistory: serverThreadHistory.hasMoreHistory ? loadOldestTimelineHistory : undefined,
     composerTimelineInset: timelineBottomInset,
-    parksNewestExchange: COMPOSER_DOCK === "top",
+    parksNewestExchange: composerOnTop,
     routeThreadKey,
     activeThreadKey,
     isServerThread,
@@ -4279,25 +4279,6 @@ export default function ChatView(props: ChatViewProps) {
             onDrop={workspaceFileDropHandlers.onDrop}
           >
             {isWorkspaceFileDragActive ? <WorkspaceFileDropOverlay /> : null}
-            <ChatBannerLane
-              environmentId={activeThread.environmentId}
-              providerStatus={visibleProviderStatus}
-              providerStatusDismissalKey={providerStatusDismissalKey}
-              onOpenProviderSetup={openProviderSetupStable}
-              threadId={activeThread.id}
-              threadError={
-                workspaceError && threadErrorIsServerRuntimeError ? null : timelineThreadError
-              }
-              threadErrorClass={
-                threadErrorIsServerRuntimeError ? (serverRuntime?.lastErrorClass ?? null) : null
-              }
-              threadErrorCode={
-                threadErrorIsServerRuntimeError ? (serverRuntime?.lastErrorCode ?? null) : null
-              }
-              threadErrorBannerKey={threadErrorBannerKey}
-              setThreadError={setThreadError}
-              setThreadErrorBannerDismissTick={setThreadErrorBannerDismissTick}
-            />
             <div
               {...conversationArea}
               onPointerDownCapture={(event) => {
@@ -4309,6 +4290,26 @@ export default function ChatView(props: ChatViewProps) {
                 composerDockedOnTop && "order-1",
               )}
             >
+              <ChatBannerLane
+                floating={!composerDockedOnTop}
+                environmentId={activeThread.environmentId}
+                providerStatus={visibleProviderStatus}
+                providerStatusDismissalKey={providerStatusDismissalKey}
+                onOpenProviderSetup={openProviderSetupStable}
+                threadId={activeThread.id}
+                threadError={
+                  workspaceError && threadErrorIsServerRuntimeError ? null : timelineThreadError
+                }
+                threadErrorClass={
+                  threadErrorIsServerRuntimeError ? (serverRuntime?.lastErrorClass ?? null) : null
+                }
+                threadErrorCode={
+                  threadErrorIsServerRuntimeError ? (serverRuntime?.lastErrorCode ?? null) : null
+                }
+                threadErrorBannerKey={threadErrorBannerKey}
+                setThreadError={setThreadError}
+                setThreadErrorBannerDismissTick={setThreadErrorBannerDismissTick}
+              />
               <ThreadFind stepRef={findStepRef} onClose={focusComposerStable} />
               <ThreadWorkspaceMutationIdProvider workspace={threadWorkspace}>
                 <ThreadTimeline
@@ -4417,7 +4418,7 @@ export default function ChatView(props: ChatViewProps) {
                   onAnchorReady={onTimelineAnchorReadyStable}
                   onAnchorSizeChanged={onTimelineAnchorSizeChangedStable}
                   contentInsetEndAdjustment={timelineBottomInset}
-                  parkNewestExchange={COMPOSER_DOCK === "top"}
+                  parkNewestExchange={composerOnTop}
                   liveFollowEnabled={timelineLiveFollowEnabled}
                   onIsAtEndChange={onIsAtEndChangeStable}
                   onViewportAttach={attachTimelineViewport}

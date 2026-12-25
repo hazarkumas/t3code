@@ -611,6 +611,9 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.toolCallVisibility !== DEFAULT_UNIFIED_SETTINGS.toolCallVisibility
       ? [gt`Tool calls in chat`]
       : []),
+    ...(settings.composerPosition !== DEFAULT_UNIFIED_SETTINGS.composerPosition
+      ? [gt`Composer position`]
+      : []),
     ...(settings.openThreadsAtLastUserMessage !==
     DEFAULT_UNIFIED_SETTINGS.openThreadsAtLastUserMessage
       ? [gt`Open threads at your last message`]
@@ -751,6 +754,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       sideThreadOpenTarget: DEFAULT_UNIFIED_SETTINGS.sideThreadOpenTarget,
       fileLinkOpenTarget: DEFAULT_UNIFIED_SETTINGS.fileLinkOpenTarget,
       toolCallVisibility: DEFAULT_UNIFIED_SETTINGS.toolCallVisibility,
+      composerPosition: DEFAULT_UNIFIED_SETTINGS.composerPosition,
       openThreadsAtLastUserMessage: DEFAULT_UNIFIED_SETTINGS.openThreadsAtLastUserMessage,
       screenReaderAnnouncements: DEFAULT_UNIFIED_SETTINGS.screenReaderAnnouncements,
       screenReaderWindowTitle: DEFAULT_UNIFIED_SETTINGS.screenReaderWindowTitle,
@@ -1615,6 +1619,49 @@ export function ChatSettingsPanel() {
                 <SelectItem value="panel">
                   <T>Side panel</T>
                 </SelectItem>
+              </SelectPopup>
+            </Select>
+          }
+        />
+      </SettingsSection>
+
+      <SettingsSection id="composer-layout" title={gt`Layout`}>
+        <SettingsRow
+          {...setting("composer-position")}
+          description={gt`Where the message box sits in an open thread. At the top, your newest message stays right below it and the reply grows downward.`}
+          resetAction={
+            settings.composerPosition !== DEFAULT_UNIFIED_SETTINGS.composerPosition ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset composer position to default`}
+                onClick={() =>
+                  updateSettings({ composerPosition: DEFAULT_UNIFIED_SETTINGS.composerPosition })
+                }
+              />
+            ) : null
+          }
+          control={
+            <Select
+              value={settings.composerPosition}
+              onValueChange={(value) => {
+                if (value === "top" || value === "bottom") {
+                  updateSettings({ composerPosition: value });
+                }
+              }}
+            >
+              <SelectTrigger
+                size="sm"
+                className="w-auto min-w-0"
+                aria-label={gt`Composer position`}
+              >
+                <SelectValue>
+                  {settings.composerPosition === "top"
+                    ? gt({ context: "screen position" })`Top`
+                    : gt({ context: "screen position" })`Bottom`}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectPopup align="end" alignItemWithTrigger={false}>
+                <SelectItem value="top">{gt({ context: "screen position" })`Top`}</SelectItem>
+                <SelectItem value="bottom">{gt({ context: "screen position" })`Bottom`}</SelectItem>
               </SelectPopup>
             </Select>
           }

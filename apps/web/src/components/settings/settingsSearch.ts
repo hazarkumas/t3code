@@ -591,6 +591,12 @@ const SETTINGS_SEARCH_ITEMS = [
   },
 
   {
+    id: "composer-position",
+    title: msg("Composer position"),
+    to: "/settings/chat",
+    searchTerms: [msg("message box prompt input top bottom layout ergonomics neck")],
+  },
+  {
     id: "open-threads-at-last-user-message",
     title: msg("Open threads at your last message"),
     to: "/settings/chat",

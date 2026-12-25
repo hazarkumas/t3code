@@ -70,6 +70,7 @@ import {
   threadWithHistory,
   type FakeDriver,
 } from "../../test/fakeEnvironment";
+import { updateClientSettings } from "~/hooks/useSettings";
 import { openApp } from "../../test/openApp";
 import { act, stubGlobal } from "../../test/render";
 
@@ -1575,4 +1576,22 @@ it("a tool call's start and finish reach the timeline without rendering the chat
   await vi.waitFor(() => expect(delivered()).toContainEqual(["second", "completed"]));
   await expect.element(page.getByText("Ran ls")).toBeVisible();
   expect(renders, "ChatView rendered for a tool status change").not.toHaveBeenCalled();
+});
+
+it("moving the composer to the other end keeps the prompt and the caret", async () => {
+  const thread = threadWithHistory("thread-composer-position", 2);
+  using _environment = installFakeEnvironment([thread]);
+  await using _app = await openApp(`/${ENVIRONMENT_ID}/${thread.id}`);
+  const editor = page.getByTestId("composer-editor");
+  await editor.click();
+  await userEvent.keyboard("half typed");
+  const dock = () => editor.element().closest("[data-composer-dock]");
+  expect(dock()).not.toBeNull();
+
+  for (const composerPosition of ["bottom", "top"] as const) {
+    await updateClientSettings({ composerPosition });
+    await vi.waitFor(() => expect(dock() !== null).toBe(composerPosition === "top"));
+    await expect.element(editor).toHaveFocus();
+    await expect.element(editor).toHaveTextContent("half typed");
+  }
 });
